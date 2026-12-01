@@ -1,0 +1,11 @@
+name: ProGamerGuard
+version: 1.0.0
+main: com.progamermc.guard.GuardPlugin
+api-version: '1.21'
+description: Simple anti-cheat (fly, boat fly, speed, reach, autoclicker, x-ray alerts)
+commands:
+  guard: {description: Guard admin tools, usage: "/guard [reload | alerts]", permission: guard.admin}
+permissions:
+  guard.admin: {default: op}
+  guard.alerts: {default: op}
+  guard.bypass: {default: false}
