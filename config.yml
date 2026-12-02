@@ -6,8 +6,9 @@ actions:
   # Suspicious (VL reached kick-at)  -> kick. Repeated kicks -> ban.
   kick-command: "kick {player} [Guard] {reason}"
   ban-command: "ban {player} {duration} [Guard] {reason}"
-  ban-duration: "7d"
-  ban-after-kicks: 3          # kicks within the window before a ban
+  ban-duration: "7d"          # default ban time (each check can override it with its own ban-duration)
+  ban-after-kicks: 1          # 1 = ban at once, 3 = kick twice then ban
+  multi-cheat-ban-duration: "30d"   # 2+ different cheats within the window
   strike-window-minutes: 60
 
 checks:
@@ -17,29 +18,34 @@ checks:
     kick-at: 40
     max-jump: 1.6             # max blocks a player can rise after leaving the ground
     hover-ticks: 30           # ticks in the air without falling before it counts
+    ban-duration: "7d"
     reason: "Suspicious flying (Fly)"
   boatfly:
     enabled: true
     action: punish
     kick-at: 20
+    ban-duration: "7d"
     reason: "Suspicious boat movement (BoatFly)"
   speed:
     enabled: true
     action: punish
     kick-at: 30
     max-horizontal-per-move: 1.0
+    ban-duration: "7d"
     reason: "Suspicious speed (Speed)"
   reach:
     enabled: true
     action: punish
     kick-at: 10
     max-reach: 5.0
+    ban-duration: "14d"
     reason: "Suspicious hit distance (Reach)"
   autoclick:
     enabled: true
     action: punish
     kick-at: 30
     max-cps: 25
+    ban-duration: "3d"
     reason: "Suspicious click speed (AutoClicker)"
   xray:
     enabled: true
@@ -47,6 +53,7 @@ checks:
     window-minutes: 10
     min-ores: 6
     min-ratio: 0.12
+    ban-duration: "7d"
 
 messages:
   alert: "<dark_red>[Guard] <red><player> <gray>failed <white><check> <gray>(<white><detail><gray>) VL <yellow><vl>"

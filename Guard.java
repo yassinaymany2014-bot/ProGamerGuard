@@ -75,6 +75,7 @@ public final class Guard implements Listener, TabExecutor {
     private final GuardPlugin pl;
     private final Map<UUID, State> states = new ConcurrentHashMap<>();
     private final Map<UUID, long[]> strikes = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<String, Long>> history = new ConcurrentHashMap<>();
     private final Set<UUID> alertsOff = ConcurrentHashMap.newKeySet();
 
     Guard(GuardPlugin pl) { this.pl = pl; }
@@ -113,7 +114,7 @@ public final class Guard implements Listener, TabExecutor {
             v[0] = 0;
             String reason = c == null ? "Suspicious activity (" + check + ")"
                     : c.getString("reason", "Suspicious activity (" + check + ")");
-            punishPlayer(p, check, reason, detail);
+            punishPlayer(p, check, c, reason, detail);
         }
     }
 
@@ -132,20 +133,32 @@ public final class Guard implements Listener, TabExecutor {
         }
     }
 
-    private void punishPlayer(Player p, String check, String reason, String detail) {
+    private void punishPlayer(Player p, String check, ConfigurationSection c, String reason, String detail) {
         long now = System.currentTimeMillis();
         long window = cfg().getLong("actions.strike-window-minutes", 60) * 60_000L;
         long[] sk = strikes.computeIfAbsent(p.getUniqueId(), k -> new long[]{0, now});
         if (now - sk[1] > window) sk[0] = 0;
         sk[0]++;
         sk[1] = now;
-        boolean ban = sk[0] >= cfg().getInt("actions.ban-after-kicks", 3);
+        int globalAfter = cfg().getInt("actions.ban-after-kicks", 3);
+        String globalDuration = cfg().getString("actions.ban-duration", "7d");
+        int banAfter = c == null ? globalAfter : c.getInt("ban-after-kicks", globalAfter);
+        String duration = c == null ? globalDuration : c.getString("ban-duration", globalDuration);
+        boolean ban = sk[0] >= banAfter;
+        // several different cheats in a short time -> longer ban
+        Map<String, Long> hist = history.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>());
+        hist.put(check, now);
+        hist.values().removeIf(t -> now - t > window);
+        if (hist.size() >= 2) {
+            ban = true;
+            duration = cfg().getString("actions.multi-cheat-ban-duration", "30d");
+            reason = reason + " + " + (hist.size() - 1) + " more";
+        }
         if (ban) sk[0] = 0;
         String template = cfg().getString(ban ? "actions.ban-command" : "actions.kick-command",
                 ban ? "ban {player} {duration} [Guard] {reason}" : "kick {player} [Guard] {reason}");
-        String cmd = template.replace("{player}", p.getName()).replace("{reason}", reason)
-                .replace("{duration}", cfg().getString("actions.ban-duration", "7d"));
-        pl.getLogger().warning("[Guard] " + (ban ? "BAN" : "KICK") + " " + p.getName() + " | " + check + " | " + reason + " | " + detail);
+        String cmd = template.replace("{player}", p.getName()).replace("{reason}", reason).replace("{duration}", duration);
+        pl.getLogger().warning("[Guard] " + (ban ? "BAN " + duration : "KICK") + " " + p.getName() + " | " + check + " | " + reason + " | " + detail);
         Bukkit.getScheduler().runTask(pl, () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd));
     }
 
